@@ -11,16 +11,18 @@ import {LAYOUT, ZONES, OBSTACLES, moveWithCollisions, nearestZone, findPath} fro
 // Le joueur suit le parcours poste par poste ; à chaque poste, la question du moteur décisionnel s'affiche.
 
 type V2 = {x: number; z: number};
-type Props = {options: string[]; onAnswer: (s: string) => void; prompt?: string; step?: number; total?: number; title?: string};
+type Props = {options: string[]; onAnswer: (s: string) => void; prompt?: string; step?: number; total?: number; title?: string; subtitle?: string; resetKey?: number; stepLabel?: string};
 const WALK = 1.3, RUN = 3.6, WALK_STRIDE = 1.0, R = LAYOUT.room;   // WALK_STRIDE : vitesse naturelle de l'animation de marche (m/s)
 const LIGHTS_SPECULAR_ONLY = THREE.ShaderChunk.lights_fragment_maps.replace(/iblIrradiance \+= getIBLIrradiance\( geometryNormal \);/, '');
 
-export default function ClinicToon({options, onAnswer, prompt = '', step = 0, total = 5, title = '1. Rougeole'}: Props) {
+export default function ClinicToon({options, onAnswer, prompt = '', step = 0, total = 5, title = '1. Rougeole', subtitle = 'Parcours d’admissibilité', resetKey = 0, stepLabel}: Props) {
   const stageRef = useRef<HTMLDivElement>(null);
   const knobRef = useRef<HTMLDivElement>(null);
   const joyRef = useRef<HTMLDivElement>(null);
   const debugRef = useRef<HTMLSpanElement>(null);
   const stepRef = useRef(step);
+  const nearNowRef = useRef(false);
+  const resetPlayer = useRef<() => void>(() => {});
   const input = useRef({joy: {x: 0, y: 0}, run: false, keys: new Set<string>()});
   const celebrate = useRef<() => void>(() => {});
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
@@ -34,6 +36,9 @@ export default function ClinicToon({options, onAnswer, prompt = '', step = 0, to
   const station = Math.min(step, ZONES.length - 1);
 
   useEffect(() => { stepRef.current = step; }, [step]);
+  // Nouvelle question (ou nouvel essai) alors qu'on est déjà devant le poste : on la réaffiche.
+  useEffect(() => { if (options.length && nearNowRef.current) setAtStation(true); }, [options, prompt]);
+  useEffect(() => { if (resetKey) resetPlayer.current(); }, [resetKey]);
   useEffect(() => { mutedRef.current = muted; try { localStorage.setItem('querix.sound', muted ? 'off' : 'on'); } catch { /* */ } }, [muted]);
 
   const audio = useRef<{ctx: AudioContext | null; buf: Record<string, AudioBuffer>}>({ctx: null, buf: {}});
@@ -225,6 +230,7 @@ export default function ClinicToon({options, onAnswer, prompt = '', step = 0, to
     }).catch(() => { if (!disposed) setStatus('error'); });
 
     if (q.has('debug')) (window as unknown as {__qx: unknown}).__qx = {pos: () => ({...player.pos, anim: player.cur, speed: smoothSpeed}), go: () => { player.route = findPath(player.pos, ZONES[Math.min(stepRef.current, ZONES.length - 1)]) as V2[]; }};
+    resetPlayer.current = () => { player.pos = {x: LAYOUT.start.x, z: LAYOUT.start.z}; player.yaw = LAYOUT.start.yaw; camYaw = player.yaw; player.route = []; first = true; };
     celebrate.current = () => { if (player.act.Victory) { player.cheer = 1.4; play('Victory'); } };
 
     // Clavier.
@@ -316,6 +322,7 @@ export default function ClinicToon({options, onAnswer, prompt = '', step = 0, to
       } else stepPhase = -1;
 
       const isNear = nearestZone(player.pos) === cur;
+      nearNowRef.current = isNear;
       if (isNear !== near) { near = isNear; setAtStation(isNear); if (isNear) { sfxRef.current('ui', 0.5, 1.1); try { navigator.vibrate?.(14); } catch { /* */ } } }
       glows.forEach((gl, i) => {
         const active = i === cur, done = i < stepRef.current;
@@ -380,8 +387,10 @@ export default function ClinicToon({options, onAnswer, prompt = '', step = 0, to
     const k = (e: KeyboardEvent) => {
       if (!atStation) return;
       const key = e.key.toLowerCase();
-      if ((key === 'o' || key === '1') && options[0]) answerRef.current(options[0]);
-      if ((key === 'n' || key === '2') && options[1]) answerRef.current(options[1]);
+      const n = Number(key);
+      if (n >= 1 && n <= options.length) answerRef.current(options[n - 1]);
+      else if (key === 'o' && options[0]) answerRef.current(options[0]);
+      else if (key === 'n' && options[1]) answerRef.current(options[1]);
     };
     addEventListener('keydown', k); return () => removeEventListener('keydown', k);
   }, [atStation, options]);
@@ -426,7 +435,7 @@ export default function ClinicToon({options, onAnswer, prompt = '', step = 0, to
           <a href={(process.env.NEXT_PUBLIC_BASE_PATH || '') + '/'}><span aria-hidden>🏠</span>Accueil</a>
         </div>
         <div className="tq-quest">
-          <div className="tq-ribbon"><span aria-hidden>💉</span><div><b>{num} {rest.join(' ').split('·')[0].trim() || 'Rougeole'}</b><small>Parcours d’admissibilité</small></div></div>
+          <div className="tq-ribbon"><span aria-hidden>💉</span><div><b>{num} {rest.join(' ').split('·')[0].trim() || 'Rougeole'}</b><small>{subtitle}</small></div></div>
           <ol className="tq-steps" aria-label={`Étape ${step + 1} sur ${total}`}>
             {Array.from({length: total}, (_, i) => <li key={i} className={i < step ? 'done' : i === step ? 'now' : ''}>{i < step ? '✓' : i + 1}</li>)}
           </ol>
@@ -444,9 +453,9 @@ export default function ClinicToon({options, onAnswer, prompt = '', step = 0, to
       <div className="c3d-joyzone" onPointerDown={joyStart} aria-hidden/>
       <div ref={joyRef} className="c3d-joy" aria-label="Joystick de déplacement"><div ref={knobRef} className="knob"/></div>
       {atStation && options.length > 0 && <div className="tq-talk" role="dialog" aria-label={`${z.label} · ${z.title}`}>
-        <small>{z.label} · {z.title}</small>
+        <small>{stepLabel ?? `${z.label} · ${z.title}`}</small>
         <p>{prompt}</p>
-        <div className="tq-answers">{options.map((o, i) => <button key={o} className={i ? 'no' : 'yes'} onClick={() => answer(o)}>{o.toUpperCase()}</button>)}</div>
+        <div className={'tq-answers' + (options.length > 2 || options.some(o => o.length > 14) ? ' list' : '')}>{options.map((o, i) => <button key={o} className={options.length > 2 || o.length > 14 ? 'pick' : i ? 'no' : 'yes'} onClick={() => answer(o)}>{options.length > 2 || o.length > 14 ? <><b>{i + 1}</b>{o}</> : o.toUpperCase()}</button>)}</div>
       </div>}
       <div className="c3d-actions">
         <button className="c3d-run" aria-label="Courir (maintenir)"
