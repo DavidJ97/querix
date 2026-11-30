@@ -4,7 +4,7 @@
 
 export const LAYOUT = {
   room: {x0: -7, x1: 7, z0: -5, z1: 5, height: 3.2},
-  start: {x: 0, z: 4.1, yaw: Math.PI},
+  start: {x: 0, z: 3.4, yaw: Math.PI},
   window: {z0: -2.6, z1: 1.4, y0: 0.9, y1: 2.6},              // dans le mur de gauche (x = x0)
   booths: [                                                    // le long du mur du fond (z = z0)
     {num: 3, x: -5.1}, {num: 4, x: -1.7}, {num: 7, x: 1.7}, {num: 8, x: 5.1},
@@ -38,7 +38,7 @@ function buildObstacles(L) {
   }
   for (const x of L.partitions) box(x - 0.06, x + 0.06, z0, z0 + 1.77, 'cloison');
   const r = L.reception; box(r.x0, r.x1, r.z0, r.z1, 'accueil');
-  for (const row of L.chairRows) box(row.x0 - 0.3, row.x0 + (row.n - 1) * L.chairStep + 0.3, row.z - 0.3, row.z + 0.35, 'chaises');
+  for (const row of L.chairRows) box(row.x0 - 0.3, row.x0 + (row.n - 1) * L.chairStep + 0.3, row.z - 0.6, row.z + 0.35, 'chaises');
   for (let i = 0; i < L.stanchions.length - 1; i++) {
     const [ax, az] = L.stanchions[i], [bx, bz] = L.stanchions[i + 1];
     box(Math.min(ax, bx) - 0.12, Math.max(ax, bx) + 0.12, Math.min(az, bz) - 0.12, Math.max(az, bz) + 0.12, 'guide-file');

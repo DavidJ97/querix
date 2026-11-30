@@ -227,10 +227,10 @@ export default function ClinicBaked({options, onAnswer}: {options: string[]; onA
     const fields: (Map<string, number> | null)[] = ZONES.map(() => null);
     ZONES.forEach((z, i) => setTimeout(() => { if (!disposed) fields[i] = distanceField(z); }, 400 + i * 150));
     const clock = new THREE.Clock(), dummy = new THREE.Object3D(), look = new THREE.Vector3(), camPos = new THREE.Vector3();
-    let avg = 1 / 60, first = true, distT = 0, stepPhase = -1, tDbg = 0, slow = 0, smoothSpeed = 0;
+    let boom = camera.aspect < 1 ? 3.7 : 3.0, avg = 1 / 60, first = true, distT = 0, stepPhase = -1, tDbg = 0, slow = 0, smoothSpeed = 0;
     // La caméra ne passe jamais à travers les rideaux (seuls obstacles plus hauts qu'elle).
     const TALL = OBSTACLES.filter(o => o.tag === 'cloison');
-    const camFree = (x: number, z: number) => x > R.x0 + 0.2 && x < R.x1 - 0.2 && z > R.z0 + 0.2 && z < R.z1 - 0.2 && !TALL.some(o => x > o.x0 - 0.15 && x < o.x1 + 0.15 && z > o.z0 - 0.15 && z < o.z1 + 0.15);
+    const camFree = (x: number, z: number, curtainsOnly = false) => (curtainsOnly || (x > R.x0 + 0.2 && x < R.x1 - 0.2 && z > R.z0 + 0.2 && z < R.z1 - 0.2)) && !TALL.some(o => x > o.x0 - 0.15 && x < o.x1 + 0.15 && z > o.z0 - 0.15 && z < o.z1 + 0.15);
     const tick = () => {
       raf = requestAnimationFrame(tick);
       const raw = clock.getDelta(), dt = Math.min(raw, 1 / 20), t = clock.elapsedTime;
@@ -303,9 +303,15 @@ export default function ClinicBaked({options, onAnswer}: {options: string[]; onA
       } else chevrons.count = 0;
 
       const dist = camera.aspect < 1 ? 3.7 : 3.0;
-      let boom = dist;
-      for (let d = 0.4; d <= dist; d += 0.1) if (!camFree(player.pos.x - Math.sin(camYaw) * d, player.pos.z - Math.cos(camYaw) * d)) { boom = Math.max(0.9, d - 0.15); break; }
+      // Caméra : jamais dans un mur (elle glisse le long), raccourcie seulement derrière un rideau,
+      // et le recul change en douceur (rapprochement rapide, éloignement lent) : plus de sauts.
+      let want = dist;
+      for (let d = 0.3; d <= dist; d += 0.05) if (!camFree(player.pos.x - Math.sin(camYaw) * d, player.pos.z - Math.cos(camYaw) * d, true)) { want = Math.max(0.7, d - 0.2); break; }
+      boom += (want - boom) * (1 - Math.exp(-dt * (want < boom ? 14 : 3)));
       camPos.set(player.pos.x - Math.sin(camYaw) * boom, 1.85, player.pos.z - Math.cos(camYaw) * boom);
+      camPos.x = Math.max(R.x0 + 0.25, Math.min(R.x1 - 0.25, camPos.x)); camPos.z = Math.max(R.z0 + 0.25, Math.min(R.z1 - 0.25, camPos.z));
+      // Dos au mur : la caméra monte au lieu de coller au personnage.
+      camPos.y = Math.min(2.8, 1.85 + Math.max(0, boom - Math.hypot(camPos.x - player.pos.x, camPos.z - player.pos.z)) * 0.55);
       if (first) { camera.position.copy(camPos); first = false; } else camera.position.lerp(camPos, 1 - Math.exp(-dt * 10));
       look.set(player.pos.x + Math.sin(camYaw) * 3, 1.2, player.pos.z + Math.cos(camYaw) * 3); camera.lookAt(look);
       renderer.render(scene, camera);
