@@ -184,7 +184,8 @@ for s in STATIONS:
     panel(f'Panneau {n}', pw, ph, cx, YB - 0.125, pz + ph / 2, M[f'st{n}'])
     # alcôve : murs, plafond, rideaux, bureau, écran, chaise, étagère
     rbox(f'Alcove {n} fond', AW + 0.2, 0.15, H, cx, YA + 0.075, 0, M['plaster_cool'], bevel=0)
-    for sx in (-1, 1): rbox(f'Alcove {n} cote {sx}', 0.12, ADEP, H, cx + sx * (RAD + 0.06), YB + ADEP / 2, 0, M['plaster_cool'], bevel=0)
+    # côtés de l'alcôve : commencent derrière l'épaisseur du mur à arches (sinon deux faces superposées scintillent en damier noir)
+    for sx in (-1, 1): rbox(f'Alcove {n} cote {sx}', 0.12, ADEP - 0.4, H, cx + sx * (RAD + 0.06), YB + 0.4 + (ADEP - 0.4) / 2, 0, M['plaster_cool'], bevel=0)
     rbox(f'Alcove {n} sol', AW, ADEP, 0.1, cx, YB + ADEP / 2, -0.1, M['floor'], bevel=0)
     rbox(f'Alcove {n} plafond', AW, ADEP, 0.1, cx, YB + ADEP / 2, AR + RAD + 0.05, M['ceiling'], bevel=0)
     sphere(f'Alcove {n} lampe', 0.16, cx, YB + ADEP * 0.55, AR + RAD - 0.05, M['downlight'])
