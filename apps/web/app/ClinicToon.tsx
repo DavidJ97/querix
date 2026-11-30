@@ -11,11 +11,11 @@ import {LAYOUT, ZONES, OBSTACLES, moveWithCollisions, nearestZone, findPath} fro
 // Le joueur suit le parcours poste par poste ; à chaque poste, la question du moteur décisionnel s'affiche.
 
 type V2 = {x: number; z: number};
-type Props = {options: string[]; onAnswer: (s: string) => void; prompt?: string; step?: number; total?: number; title?: string; subtitle?: string; resetKey?: number; stepLabel?: string};
+type Props = {options: string[]; onAnswer: (s: string) => void; prompt?: string; step?: number; total?: number; title?: string; subtitle?: string; resetKey?: number; stepLabel?: string; auto?: boolean};
 const WALK = 1.3, RUN = 3.6, WALK_STRIDE = 1.0, R = LAYOUT.room;   // WALK_STRIDE : vitesse naturelle de l'animation de marche (m/s)
 const LIGHTS_SPECULAR_ONLY = THREE.ShaderChunk.lights_fragment_maps.replace(/iblIrradiance \+= getIBLIrradiance\( geometryNormal \);/, '');
 
-export default function ClinicToon({options, onAnswer, prompt = '', step = 0, total = 5, title = '1. Rougeole', subtitle = 'Parcours d’admissibilité', resetKey = 0, stepLabel}: Props) {
+export default function ClinicToon({options, onAnswer, prompt = '', step = 0, total = 5, title = '1. Rougeole', subtitle = 'Parcours d’admissibilité', resetKey = 0, stepLabel, auto = false}: Props) {
   const stageRef = useRef<HTMLDivElement>(null);
   const knobRef = useRef<HTMLDivElement>(null);
   const joyRef = useRef<HTMLDivElement>(null);
@@ -23,6 +23,7 @@ export default function ClinicToon({options, onAnswer, prompt = '', step = 0, to
   const stepRef = useRef(step);
   const nearNowRef = useRef(false);
   const resetPlayer = useRef<() => void>(() => {});
+  const goRef = useRef<() => void>(() => {});
   const input = useRef({joy: {x: 0, y: 0}, run: false, keys: new Set<string>()});
   const celebrate = useRef<() => void>(() => {});
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
@@ -35,7 +36,7 @@ export default function ClinicToon({options, onAnswer, prompt = '', step = 0, to
   const base = (process.env.NEXT_PUBLIC_BASE_PATH || '') + '/game3d/';
   const station = Math.min(step, ZONES.length - 1);
 
-  useEffect(() => { stepRef.current = step; }, [step]);
+  useEffect(() => { stepRef.current = step; if (auto) { const t = setTimeout(() => goRef.current(), 700); return () => clearTimeout(t); } }, [step, auto, status]);
   // Nouvelle question (ou nouvel essai) alors qu'on est déjà devant le poste : on la réaffiche.
   useEffect(() => { if (options.length && nearNowRef.current) setAtStation(true); }, [options, prompt]);
   useEffect(() => { if (resetKey) resetPlayer.current(); }, [resetKey]);
@@ -230,6 +231,7 @@ export default function ClinicToon({options, onAnswer, prompt = '', step = 0, to
     }).catch(() => { if (!disposed) setStatus('error'); });
 
     if (q.has('debug')) (window as unknown as {__qx: unknown}).__qx = {pos: () => ({...player.pos, anim: player.cur, speed: smoothSpeed}), go: () => { player.route = findPath(player.pos, ZONES[Math.min(stepRef.current, ZONES.length - 1)]) as V2[]; }};
+    goRef.current = () => { player.route = findPath(player.pos, ZONES[Math.min(stepRef.current, ZONES.length - 1)]) as V2[]; };
     resetPlayer.current = () => { player.pos = {x: LAYOUT.start.x, z: LAYOUT.start.z}; player.yaw = LAYOUT.start.yaw; camYaw = player.yaw; player.route = []; first = true; };
     celebrate.current = () => { if (player.act.Victory) { player.cheer = 1.4; play('Victory'); } };
 

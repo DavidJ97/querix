@@ -31,3 +31,12 @@ test('journées : le nouveau chapitre + révision, les chapitres ratés revienne
     assert.ok(CHAP[a.code].presentation(a.cas).length > 10);
   }
 });
+
+import {parcours, casDemo} from '../training/chapitres/appels.mjs';
+test('bibliothèque : chaque chapitre a un cas de démonstration qui aboutit à un verdict', () => {
+  for (const code of Object.keys(CHAP)) {
+    const d = casDemo(code); assert.ok(d.fin, code); assert.ok(d.pas.length >= 1 && d.pas.length <= 5, code);
+    d.pas.forEach(p => assert.ok(p.question && p.choix && p.pourquoi, code));
+    assert.deepEqual(parcours(code, d.cas).pas.length, d.pas.length);
+  }
+});

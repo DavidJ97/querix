@@ -82,3 +82,20 @@ export function journee(d, seed, rappels = []) {
 }
 
 export const MAX_PATIENCE = 3;
+
+// Bibliothèque : déroulé complet d'un cas (la bonne décision à chaque étape, jusqu'au verdict).
+export function parcours(code, c) {
+  const etapes = CHAP[code].etapes, pas = [];
+  for (let i = 0; i < etapes.length; i++) {
+    const e = etapes[i], ch = e.choix.find(x => estJuste(e, c, x.id));
+    pas.push({titre: e.titre, question: e.question(c), choix: ch.label, pourquoi: e.pourquoi(c)});
+    const f = e.fin(ch.id); if (f) return {pas, fin: f};
+  }
+  return {pas, fin: null};
+}
+// Cas de démonstration : celui qui traverse le plus d'étapes (de préférence jusqu'au rendez-vous).
+export function casDemo(code, seed = 11) {
+  let best = null;
+  for (const c of CHAP[code].serie(seed, 60)) { const p = parcours(code, c), s = p.pas.length + (p.fin?.verdict === 'GO' ? 0.5 : 0); if (!best || s > best.s) best = {s, cas: c, ...p}; }
+  return best;
+}
