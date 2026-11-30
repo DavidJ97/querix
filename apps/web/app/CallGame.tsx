@@ -19,12 +19,17 @@ type Jour = {nouveau: string; appels: {code: string; cas: Cas; revision?: boolea
 const lire = (): Save => { try { return {jour: 1, etoiles: {}, rappels: [], ...JSON.parse(localStorage.getItem(KEY) || '{}')}; } catch { return {jour: 1, etoiles: {}, rappels: []}; } };
 const COULEURS = ['#e2674f', '#2f63c4', '#3aa6a0', '#9b59b6', '#f2b134', '#5aa364', '#d6597a'];
 
-export default function CallGame() {
+export function lireProgression() { return lire(); }
+
+export default function CallGame({pratique, onFinPratique}: {pratique?: string; onFinPratique?: () => void}) {
   const [save, setSave] = useState<Save>({jour: 1, etoiles: {}, rappels: []});
   const [jour, setJour] = useState<number | null>(null);
   useEffect(() => setSave(lire()), []);
   const ecrire = (s: Save) => { setSave(s); try { localStorage.setItem(KEY, JSON.stringify(s)); } catch { /* */ } };
 
+  if (pratique) return <div className="cg-full"><button className="cg-quit" aria-label="Quitter l’entraînement" onClick={onFinPratique}>✕</button><Journee jour={0} code={pratique} rappels={[]} onFin={(_e, rates) => {
+    ecrire({...save, rappels: [...new Set([...rates, ...save.rappels.filter(c => c !== pratique)])].slice(0, 6)}); onFinPratique?.();
+  }}/></div>;
   if (jour) return <div className="cg-full"><button className="cg-quit" aria-label="Quitter la journée" onClick={() => setJour(null)}>✕</button><Journee jour={jour} rappels={save.rappels} onFin={(etoiles, rates) => {
     const rappels = [...new Set([...rates, ...save.rappels.filter(c => !rates.includes(c))])].slice(0, 6);
     ecrire({jour: Math.max(save.jour, Math.min(15, jour + 1)), etoiles: {...save.etoiles, [jour]: Math.max(etoiles, save.etoiles[jour] || 0)}, rappels});
@@ -44,14 +49,14 @@ export default function CallGame() {
   </section>;
 }
 
-function Journee({jour, rappels, onFin}: {jour: number; rappels: string[]; onFin: (etoiles: number, rates: string[]) => void}) {
+function Journee({jour, code, rappels, onFin}: {jour: number; code?: string; rappels: string[]; onFin: (etoiles: number, rates: string[]) => void}) {
   const [seed] = useState(() => Math.floor(Math.random() * 1e9));
-  const j = useMemo(() => journee(jour, seed, rappels) as Jour, [jour, seed, rappels]);
+  const j = useMemo(() => (code ? {nouveau: code, appels: CHAP[code].serie(seed, 3).map((cas: Cas) => ({code, cas}))} : journee(jour, seed, rappels)) as Jour, [jour, code, seed, rappels]);
   const [i, setI] = useState(-1);
   const [bilan, setBilan] = useState<{fautes: number; code: string}[]>([]);
   const meta = CHAP[j.nouveau].meta;
   if (i === -1) return <section className="cg-brief">
-    <small>Jour {jour} · Nouvelle consigne</small>
+    <small>{code ? 'Entraînement' : `Jour ${jour} · Nouvelle consigne`}</small>
     <h2>{meta.titre}</h2>
     <p><b>Le but :</b> {meta.but}</p>
     <p className="cg-note">Appelants fictifs. Règles tirées des aide-mémoires ; au vrai travail, en cas de doute : chef d’équipe.</p>
@@ -62,14 +67,14 @@ function Journee({jour, rappels, onFin}: {jour: number; rappels: string[]; onFin
     const fautes = bilan.reduce((s, b) => s + b.fautes, 0), etoiles = fautes === 0 ? 3 : fautes <= 3 ? 2 : 1;
     const rates = [...new Set(bilan.filter(b => b.fautes > 0).map(b => b.code))];
     return <section className="cg-brief">
-      <small>Fin du jour {jour}</small><h2>{j.appels.length} appels · {fautes} erreur{fautes > 1 ? 's' : ''}</h2>
+      <small>{code ? 'Fin de l’entraînement' : `Fin du jour ${jour}`}</small><h2>{j.appels.length} appels · {fautes} erreur{fautes > 1 ? 's' : ''}</h2>
       <p className="qg-stars">{'★'.repeat(etoiles)}{'☆'.repeat(3 - etoiles)}</p>
       {rates.length > 0 && <p>🔁 Ces appels reviendront en révision : {rates.map(c => CHAP[c].meta.titre).join(', ')}.</p>}
-      <button className="qg-main" onClick={() => onFin(etoiles, rates)}>{jour < 15 ? 'Journée suivante débloquée' : 'Terminer'}</button>
+      <button className="qg-main" onClick={() => onFin(etoiles, rates)}>{!code && jour < 15 ? 'Journée suivante débloquée' : 'Terminer'}</button>
     </section>;
   }
   const a = j.appels[i];
-  return <Appel key={i} code={a.code} cas={a.cas} revision={!!a.revision} rang={`Jour ${jour} · appel ${i + 1}/${j.appels.length}`} seed={seed + i}
+  return <Appel key={i} code={a.code} cas={a.cas} revision={!!a.revision} rang={`${code ? 'Entraînement' : `Jour ${jour}`} · appel ${i + 1}/${j.appels.length}`} seed={seed + i}
     onFin={fautes => { setBilan(b => [...b, {fautes, code: a.code}]); setI(i + 1); }}/>;
 }
 
@@ -152,4 +157,22 @@ function Appel({code, cas: c, revision, rang, seed, onFin}: {code: string; cas: 
         <button className="qg-main" onClick={() => onFin(fautes)}>Appel suivant</button>
       </div>}
   </section>;
+}
+
+export function Progression() {
+  const [s, setS] = useState<Save | null>(null);
+  useEffect(() => setS(lire()), []);
+  if (!s) return null;
+  const total = Object.values(s.etoiles).reduce((a, b) => a + b, 0), faits = Object.keys(s.etoiles).length;
+  return <section className="bib">
+    <p><b>{faits}/15</b> journées terminées · <b>{total}/45</b> étoiles</p>
+    <div className="bib-list">{CHAPITRES.map((c, i) => <div key={c.code} className="prog-row"><b>{i + 1}</b><span>{c.titre}</span><i>{i + 1 <= s.jour ? '★'.repeat(s.etoiles[i + 1] || 0) + '☆'.repeat(3 - (s.etoiles[i + 1] || 0)) : '🔒'}</i></div>)}</div>
+    {s.rappels.length > 0 && <p className="cg-rappel">🔁 À revoir : {s.rappels.map(c => CHAP[c].meta.titre).join(', ')}</p>}
+  </section>;
+}
+
+export function Repertoire() {
+  return <section className="bib"><p>Les rendez-vous à réserver, chapitre par chapitre.</p>
+    <div className="bib-list">{CHAPITRES.map(c => { const r = CHAP[c.code].rdv as {module: string; service: string; lieux: string}; return <div key={c.code} className="rep-row"><b>{c.num}. {c.titre}</b><span>{r.module}</span><span>{r.service}</span><small>{r.lieux}</small></div>; })}</div>
+    <p className="cg-note">Fictif et à valider avec le chef d’équipe.</p></section>;
 }
