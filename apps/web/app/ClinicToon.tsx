@@ -11,11 +11,11 @@ import {LAYOUT, ZONES, OBSTACLES, moveWithCollisions, nearestZone, findPath} fro
 // Le joueur suit le parcours poste par poste ; à chaque poste, la question du moteur décisionnel s'affiche.
 
 type V2 = {x: number; z: number};
-type Props = {options: string[]; onAnswer: (s: string) => void; prompt?: string; step?: number; total?: number; title?: string; subtitle?: string; resetKey?: number; stepLabel?: string; auto?: boolean};
+type Props = {options: string[]; onAnswer: (s: string) => void; prompt?: string; step?: number; total?: number; title?: string; subtitle?: string; resetKey?: number; stepLabel?: string; auto?: boolean; icon?: string};
 const WALK = 1.3, RUN = 3.6, WALK_STRIDE = 1.0, R = LAYOUT.room;   // WALK_STRIDE : vitesse naturelle de l'animation de marche (m/s)
 const LIGHTS_SPECULAR_ONLY = THREE.ShaderChunk.lights_fragment_maps.replace(/iblIrradiance \+= getIBLIrradiance\( geometryNormal \);/, '');
 
-export default function ClinicToon({options, onAnswer, prompt = '', step = 0, total = 5, title = '1. Rougeole', subtitle = 'Parcours d’admissibilité', resetKey = 0, stepLabel, auto = false}: Props) {
+export default function ClinicToon({options, onAnswer, prompt = '', step = 0, total = 5, title = '1. Rougeole', subtitle = 'Parcours d’admissibilité', resetKey = 0, stepLabel, auto = false, icon = '💉'}: Props) {
   const stageRef = useRef<HTMLDivElement>(null);
   const knobRef = useRef<HTMLDivElement>(null);
   const joyRef = useRef<HTMLDivElement>(null);
@@ -437,7 +437,7 @@ export default function ClinicToon({options, onAnswer, prompt = '', step = 0, to
           <a href={(process.env.NEXT_PUBLIC_BASE_PATH || '') + '/'}><span aria-hidden>🏠</span>Accueil</a>
         </div>
         <div className="tq-quest">
-          <div className="tq-ribbon"><span aria-hidden>💉</span><div><b>{num} {rest.join(' ').split('·')[0].trim() || 'Rougeole'}</b><small>{subtitle}</small></div></div>
+          <div className="tq-ribbon"><span aria-hidden>{icon}</span><div><b>{num} {rest.join(' ').split('·')[0].trim() || 'Rougeole'}</b><small>{subtitle}</small></div></div>
           <ol className="tq-steps" aria-label={`Étape ${step + 1} sur ${total}`}>
             {Array.from({length: total}, (_, i) => <li key={i} className={i < step ? 'done' : i === step ? 'now' : ''}>{i < step ? '✓' : i + 1}</li>)}
           </ol>

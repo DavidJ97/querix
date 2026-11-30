@@ -176,3 +176,30 @@ export function Repertoire() {
     <div className="bib-list">{CHAPITRES.map(c => { const r = CHAP[c.code].rdv as {module: string; service: string; lieux: string}; return <div key={c.code} className="rep-row"><b>{c.num}. {c.titre}</b><span>{r.module}</span><span>{r.service}</span><small>{r.lieux}</small></div>; })}</div>
     <p className="cg-note">Fictif et à valider avec le chef d’équipe.</p></section>;
 }
+
+export function Profil() {
+  const [s, setS] = useState<Save | null>(null);
+  const [nom, setNom] = useState('');
+  useEffect(() => { setS(lire()); try { setNom(localStorage.getItem('querix.nom') || ''); } catch { /* */ } }, []);
+  if (!s) return null;
+  const etoiles = Object.values(s.etoiles).reduce((a, b) => a + b, 0), niveau = etoiles >= 40 ? 'Agent confirmé' : etoiles >= 20 ? 'Agent autonome' : etoiles >= 6 ? 'Agent en formation' : 'Nouvel agent';
+  return <section className="bib">
+    <label className="prof-nom">Ton prénom<input value={nom} placeholder="Ex. : Alex" onChange={e => { setNom(e.target.value); try { localStorage.setItem('querix.nom', e.target.value); } catch { /* */ } }}/></label>
+    <div className="prog-row"><span>Niveau</span><i>{niveau}</i></div>
+    <div className="prog-row"><span>Journée atteinte</span><i>{s.jour}/15</i></div>
+    <div className="prog-row"><span>Étoiles</span><i>{etoiles}/45</i></div>
+    <button onClick={() => { if (confirm('Effacer toute ta progression ?')) { localStorage.removeItem(KEY); setS(lire()); } }}>Recommencer à zéro</button>
+    <p className="cg-note">Ta progression reste sur cet appareil seulement.</p>
+  </section>;
+}
+
+export function Notifications() {
+  const [s, setS] = useState<Save | null>(null);
+  useEffect(() => setS(lire()), []);
+  if (!s) return null;
+  const items: string[] = [];
+  if (s.jour <= 15 && !s.etoiles[s.jour]) items.push(`☎️ Journée ${s.jour} prête : ${CHAPITRES[s.jour - 1].titre}.`);
+  s.rappels.forEach(c => items.push(`🔁 À revoir : ${CHAP[c].meta.titre} (erreurs lors du dernier appel).`));
+  if (Object.keys(s.etoiles).length === 15) items.push('🏆 Les 15 journées sont terminées. Bravo !');
+  return <section className="bib">{items.length ? <div className="bib-list">{items.map(t => <div key={t} className="prog-row"><span>{t}</span></div>)}</div> : <p>Aucune notification.</p>}</section>;
+}

@@ -44,7 +44,7 @@ function Fiche({code, onBack, onTrain}: {code: string; onBack: () => void; onTra
       <dl className="bib-rdv"><dt>Module</dt><dd>{rdv.module}</dd><dt>Service</dt><dd>{rdv.service}</dd><dt>Lieux</dt><dd>{rdv.lieux}</dd><dt>Consignes</dt><dd>{rdv.consignes.join(' · ')}</dd></dl>
       <p className="cg-note">Cas fictifs. Règles tirées des aide-mémoires ; en cas de doute au travail : chef d’équipe.</p>
     </> : fini ? <div className="bib-end"><h3>✅ Démonstration terminée</h3><p>{demo.fin.texte}</p><button className="qg-main" onClick={() => setI(0)}>Revoir</button></div> :
-      <div className="cg-full bib-3d"><button className="cg-quit" aria-label="Fermer la démonstration" onClick={() => setVue('fiche')}>✕ Fermer</button><ClinicToon auto title={`${m.num}. ${m.titre}`} subtitle="Démonstration" step={i} total={demo.pas.length}
+      <div className="cg-full bib-3d"><button className="cg-quit" aria-label="Fermer la démonstration" onClick={() => setVue('fiche')}>✕ Fermer</button><ClinicToon auto icon={({Vaccination: '💉', 'Dépistage et prélèvements': '🧪', Suivi: '🩺'} as Record<string, string>)[m.groupe] || '📋'} title={`${m.num}. ${m.titre}`} subtitle="Démonstration" step={i} total={demo.pas.length}
         stepLabel={`Étape ${i + 1} · ${demo.pas[i].titre}`} prompt={`${demo.pas[i].question}\n\n💡 ${demo.pas[i].pourquoi}`}
         options={[demo.pas[i].choix]} onAnswer={() => setI(i + 1)}/></div>}
   </section>;
