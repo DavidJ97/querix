@@ -55,6 +55,11 @@ if (standFrom && made[standFrom]) {
     const LEGS = ['Hips', 'LeftUpLeg', 'LeftLeg', 'LeftFoot', 'LeftToeBase', 'RightUpLeg', 'RightLeg', 'RightFoot', 'RightToeBase'];
     if (['neck', 'Head'].includes(bone) || (LEGS.includes(bone) && path === 'rotation')) vals = [...byName.get(bone).getRotation(), ...byName.get(bone).getRotation()];   // tête droite, jambes côte à côte (pose de repos)
     if (bone === 'Hips' && path === 'translation') p0.splice(0, 3, ...byName.get('Hips').getTranslation());
+    // bras gauche = miroir du bras droit (squelette symétrique : y et z inversés) → bras le long du corps des deux côtés
+    if (path === 'rotation' && /^Left(Shoulder|Arm|ForeArm|Hand)$/.test(bone)) {
+      const r = tr[`${bone.replace('Left', 'Right')}.rotation`].v, m = [r[best * 4], -r[best * 4 + 1], -r[best * 4 + 2], r[best * 4 + 3]];
+      vals = [...m, ...m];
+    }
     if (bone === 'Spine02' && path === 'rotation') { const b = qmul(p0, [Math.sin(0.018), 0, 0, Math.cos(0.018)]); keys = [0, D / 2, D]; vals = [...p0, ...b, ...p0]; }
     if (bone === 'Hips' && path === 'translation') { keys = [0, D / 2, D]; vals = [...p0, p0[0], p0[1] - 0.4, p0[2], ...p0]; }
     const smp = doc.createAnimationSampler().setInput(acc('SCALAR', new Float32Array(keys))).setOutput(acc(w === 4 ? 'VEC4' : 'VEC3', new Float32Array(vals))).setInterpolation('LINEAR');
