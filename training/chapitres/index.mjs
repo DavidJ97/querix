@@ -54,4 +54,4 @@ export const CHAPITRES = [
     mecanique: "Tu choisis la bonne gare pour chaque âge."},
 ];
 
-export const DISPONIBLES = ['rg'];
+export const DISPONIBLES = ['rg', 'dc', 've', 'va', 'tc', 'cm', 'vb', 'zo', 'pr', 'sa', 'cv', 'cr', 'vp', 'ch', 'tp'];

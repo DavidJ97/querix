@@ -2,6 +2,7 @@
 import {useEffect, useState} from 'react';
 import {CHAPITRES, DISPONIBLES} from '../../../training/chapitres/index.mjs';
 import RougeoleGame from './RougeoleGame';
+import MiniGame from './MiniGame';
 
 type Chap = (typeof CHAPITRES)[number];
 const KEY = 'querix.etoiles';
@@ -17,7 +18,8 @@ export default function GameHub() {
     try { localStorage.setItem(KEY, JSON.stringify(e)); } catch { /* */ }
   };
 
-  if (choisi && joue && choisi.code === 'rg') return <RougeoleGame onExit={n => { garder('rg', n); setJoue(false); setChoisi(null); }}/>;
+  const sortir = (n: number) => { if (choisi) garder(choisi.code, n); setJoue(false); setChoisi(null); };
+  if (choisi && joue) return choisi.code === 'rg' ? <RougeoleGame onExit={sortir}/> : <MiniGame code={choisi.code} onExit={sortir}/>;
 
   if (choisi) {
     const ok = DISPONIBLES.includes(choisi.code);
