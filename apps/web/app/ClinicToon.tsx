@@ -146,7 +146,7 @@ export default function ClinicToon({options, onAnswer, prompt = '', step = 0, to
 
     // Personnages stylisés : chaque fichier contient ses animations (Idle, Walk, Run, SitDown, Victory).
     const mixers: THREE.AnimationMixer[] = [];
-    const clipOf = (g: GLTF, n: string) => g.animations.find(a => a.name === n || a.name.endsWith(n));
+    const clipOf = (g: GLTF, n: string) => g.animations.find(a => a.name === n || a.name.endsWith(n)) ?? g.animations.find(a => a.name.toLowerCase().includes('_' + n.toLowerCase()));
     const avatar = async (id: string, x: number, z: number, ry: number, pose: 'Idle' | 'SitDown', shadow = 0.9) => {
       const g = await gltf(`${base}toon/${id}.glb`);
       const o = g.scene; o.position.set(x, 0, z); o.rotation.y = ry;
@@ -165,11 +165,30 @@ export default function ClinicToon({options, onAnswer, prompt = '', step = 0, to
     };
     const player = {pos: {x: LAYOUT.start.x, z: LAYOUT.start.z} as V2, yaw: LAYOUT.start.yaw, obj: null as THREE.Object3D | null,
       act: {} as Record<string, THREE.AnimationAction>, cur: 'Idle', route: [] as V2[], stuck: 0, cheer: 0};
-    let camYaw = LAYOUT.start.yaw, manual = 0;
+    let camYaw = LAYOUT.start.yaw, manual = 0, runFromWalk = false;
     Promise.all([decor, (async () => {
       const p = await avatar('player', player.pos.x, player.pos.z, player.yaw, 'Idle', 0.95);
       player.obj = p.o;
       for (const n of ['Idle', 'Walk', 'Run', 'Victory']) { const c = clipOf(p.g, n); if (c) player.act[n] = p.mx.clipAction(c); }
+      // Personnage Higgsfield : seule la marche est fournie. Repos = pose de marche la plus droite, avec respiration ;
+      // course = marche accélérée (en attendant de vraies animations).
+      const walkClip = clipOf(p.g, 'Walk');
+      if (walkClip && !player.act.Idle) {
+        const hips = walkClip.tracks.find(t => /Hips\.position$/.test(t.name));
+        let f = 0; if (hips) { let best = -Infinity; for (let i = 0; i < hips.times.length; i++) if (hips.values[i * 3 + 1] > best) { best = hips.values[i * 3 + 1]; f = i; } }
+        const t0 = hips ? hips.times[f] : 0;
+        const tracks = walkClip.tracks.map(tr => {
+          const it = (tr as THREE.KeyframeTrack & {createInterpolant: () => THREE.Interpolant}).createInterpolant(), v: number[] = Array.from(it.evaluate(t0) as ArrayLike<number>), n = v.length;
+          if (/Spine02\.quaternion$/.test(tr.name)) {
+            const q0 = new THREE.Quaternion().fromArray(v), q1 = q0.clone().multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), 0.035));
+            return new THREE.QuaternionKeyframeTrack(tr.name, [0, 1.6, 3.2], [...q0.toArray(), ...q1.toArray(), ...q0.toArray()]);
+          }
+          const Ctor = tr.constructor as unknown as new (n: string, t: number[], v: number[]) => THREE.KeyframeTrack;
+          return new Ctor(tr.name, [0, 3.2], [...v, ...v].slice(0, n * 2));
+        });
+        player.act.Idle = p.mx.clipAction(new THREE.AnimationClip('Idle', 3.2, tracks));
+      }
+      if (walkClip && !player.act.Run) { player.act.Run = p.mx.clipAction(walkClip.clone()); runFromWalk = true; }
       player.act.Idle?.play(); if (player.act.Victory) { player.act.Victory.setLoop(THREE.LoopOnce, 1); player.act.Victory.clampWhenFinished = false; }
       // Portrait du joueur pour la carte d'agent (rendu une fois, hors écran).
       const shootPortrait = () => { try {
@@ -273,7 +292,7 @@ export default function ClinicToon({options, onAnswer, prompt = '', step = 0, to
       if (player.cheer > 0) player.cheer -= dt;
       else play(smoothSpeed > 2.6 ? 'Run' : smoothSpeed > (player.cur === 'Idle' ? 0.35 : 0.12) ? 'Walk' : 'Idle');
       if (player.act.Walk) player.act.Walk.timeScale = Math.max(0.6, smoothSpeed / WALK);
-      if (player.act.Run) player.act.Run.timeScale = Math.max(0.7, smoothSpeed / RUN);
+      if (player.act.Run) player.act.Run.timeScale = runFromWalk ? Math.max(1.2, smoothSpeed / (WALK * 1.3)) : Math.max(0.7, smoothSpeed / RUN);
       if (player.obj) { player.obj.position.set(player.pos.x, 0, player.pos.z); player.obj.rotation.y = player.yaw; }
       for (const m of mixers) m.update(dt);
       const a = player.act[player.cur];

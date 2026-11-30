@@ -48,3 +48,4 @@ Décor modélisé et éclairé dans Blender/Cycles (tools/blender/clinic_full.py
 - Personnages : Quaternius « Ultimate Animated Character Pack » (CC0), stylisés par `tools/blender/stylize_char.py` (lissage, palette, yeux et sourire de dessin animé).
 - Plantes : Quaternius « Stylized Nature MegaKit » (CC0).
 - Établissement fictif : aucun logo officiel, aucune donnée réelle.
+- Personnage joueur (game3d/toon/player.glb) : conçu pour Quérix avec Higgsfield (design Nano Banana 2, conversion 3D, squelette et animation de marche Meshy), compressé par `tools/blender/compress_scene.mjs`.
