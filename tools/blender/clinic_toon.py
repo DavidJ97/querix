@@ -180,8 +180,8 @@ for s in STATIONS:
     for sx in (-1, 1): rbox(f'Arche {n} base {sx}', 0.42, 0.42, 0.22, cx + sx * (RAD + 0.1), YB - 0.06, 0, M['arch_navy'], bevel=0.06)
     # panneau du poste au-dessus de l'arche (cadre arrondi + image)
     pw, ph = 1.95, 1.22; pz = AR + RAD + 0.32
-    rbox(f'Panneau {n} cadre', pw + 0.16, 0.12, ph + 0.16, cx, YB - 0.08, pz - 0.08, M['arch_navy'], bevel=0.06)
-    panel(f'Panneau {n}', pw, ph, cx, YB - 0.145, pz + ph / 2, M[f'st{n}'])
+    rbox(f'Panneau {n} cadre', pw + 0.16, 0.14, ph + 0.16, cx, YB - 0.05, pz - 0.08, M['arch_navy'], bevel=0.05)
+    panel(f'Panneau {n}', pw, ph, cx, YB - 0.125, pz + ph / 2, M[f'st{n}'])
     # alcôve : murs, plafond, rideaux, bureau, écran, chaise, étagère
     rbox(f'Alcove {n} fond', AW + 0.2, 0.15, H, cx, YA + 0.075, 0, M['plaster_cool'], bevel=0)
     for sx in (-1, 1): rbox(f'Alcove {n} cote {sx}', 0.12, ADEP, H, cx + sx * (RAD + 0.06), YB + ADEP / 2, 0, M['plaster_cool'], bevel=0)
@@ -295,6 +295,24 @@ def plant(kind, x, y, rz, k):
         r.location = (x, y, 0.58); r.rotation_euler.z = rz; r.scale = (k, k, k)
 for i, (x, z, rz) in enumerate(LAY['plants']):
     plant(['Plant_7_Big', 'Bush_Common_Flowers', 'Plant_1_Big'][i % 3], x, -z, rz, [0.8, 0.7, 0.9][i % 3])
+
+# ---------------------------------------------------------------- faces cachées retirées
+def keep_facing(ob, *dirs):
+    me = ob.data; bm = bmesh.new(); bm.from_mesh(me)
+    dead = [f for f in bm.faces if not any(f.normal.dot(Vector(d)) > 0.9 for d in dirs)]
+    bmesh.ops.delete(bm, geom=dead, context='FACES'); bm.to_mesh(me); bm.free()
+SHELL = {'Sol': [(0, 0, 1)], 'Plafond': [(0, 0, -1)], 'Mur entree': [(0, 1, 0)], 'Mur gauche': [(1, 0, 0)], 'Mur droit': [(-1, 0, 0)]}
+for ob in STATIC:
+    nm = ob.name
+    if nm in SHELL: keep_facing(ob, *SHELL[nm])
+    elif nm == 'Mur arches':   # garde la façade et l'intérieur des ouvertures, retire le dos, le dessus et le dessous
+        me = ob.data; bm = bmesh.new(); bm.from_mesh(me)
+        dead = [f for f in bm.faces if f.normal.y > 0.9 or abs(f.normal.z) > 0.9 and (f.calc_center_median().z < 0.01 or f.calc_center_median().z > H - 0.01)]
+        bmesh.ops.delete(bm, geom=dead, context='FACES'); bm.to_mesh(me); bm.free()
+    elif nm.startswith('Alcove') and nm.endswith(' fond'): keep_facing(ob, (0, -1, 0))
+    elif nm.startswith('Alcove') and ' cote ' in nm: keep_facing(ob, (1 if nm.endswith('-1') else -1, 0, 0))
+    elif nm.startswith('Alcove') and nm.endswith(' sol'): keep_facing(ob, (0, 0, 1))
+    elif nm.startswith('Alcove') and nm.endswith(' plafond'): keep_facing(ob, (0, 0, -1))
 
 # ---------------------------------------------------------------- UV
 def apply_and_uv(ob):
