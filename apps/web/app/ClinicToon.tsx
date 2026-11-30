@@ -164,12 +164,16 @@ export default function ClinicToon({options, onAnswer, prompt = '', step = 0, to
       return {o, g, mx};
     };
     const player = {pos: {x: LAYOUT.start.x, z: LAYOUT.start.z} as V2, yaw: LAYOUT.start.yaw, obj: null as THREE.Object3D | null,
-      act: {} as Record<string, THREE.AnimationAction>, cur: 'Idle', route: [] as V2[], stuck: 0, cheer: 0};
+      act: {} as Record<string, THREE.AnimationAction>, cur: 'Idle', route: [] as V2[], stuck: 0, cheer: 0, still: 0};
     let camYaw = LAYOUT.start.yaw, manual = 0, runFromWalk = false;
     Promise.all([decor, (async () => {
       const p = await avatar('player', player.pos.x, player.pos.z, player.yaw, 'Idle', 0.95);
       player.obj = p.o;
       for (const n of ['Idle', 'Walk', 'Run', 'Victory']) { const c = clipOf(p.g, n); if (c) player.act[n] = p.mx.clipAction(c); }
+      // Repos calme par défaut ; l'animation « regarder autour » ne joue qu'après ~25 s d'immobilité.
+      const stand = p.g.animations.find(a => a.name === 'Stand'), fidget = p.g.animations.find(a => a.name === 'Fidget');
+      if (stand) player.act.Idle = p.mx.clipAction(stand);
+      if (fidget) { const f = p.mx.clipAction(fidget); f.setLoop(THREE.LoopOnce, 1); f.clampWhenFinished = false; player.act.Fidget = f; }
       // Personnage Higgsfield : seule la marche est fournie. Repos = pose de marche la plus droite, avec respiration ;
       // course = marche accélérée (en attendant de vraies animations).
       const walkClip = clipOf(p.g, 'Walk');
@@ -194,7 +198,8 @@ export default function ClinicToon({options, onAnswer, prompt = '', step = 0, to
       const shootPortrait = () => { try {
         const rt = new THREE.WebGLRenderTarget(160, 160, {colorSpace: THREE.SRGBColorSpace}), pc = new THREE.PerspectiveCamera(26, 1, 0.05, 10);
         const head = new THREE.Vector3(); p.o.updateMatrixWorld(true); new THREE.Box3().setFromObject(p.o).getCenter(head);
-        head.y = 1.22; pc.position.set(p.o.position.x + Math.sin(player.yaw) * 1.25, 1.27, p.o.position.z + Math.cos(player.yaw) * 1.25); pc.lookAt(p.o.position.x, 1.2, p.o.position.z);
+        const hb = p.o.getObjectByName('Head') ?? p.o.getObjectByName('head'); if (hb) hb.getWorldPosition(head); else head.y = 1.25;
+        head.y += 0.06; pc.position.set(head.x + Math.sin(player.yaw) * 0.95, head.y + 0.03, head.z + Math.cos(player.yaw) * 0.95); pc.lookAt(head);
         const bg = scene.background; scene.background = new THREE.Color('#2f6fd0');
         renderer.setRenderTarget(rt); renderer.render(scene, pc); renderer.setRenderTarget(null); scene.background = bg;
         const px = new Uint8Array(160 * 160 * 4); renderer.readRenderTargetPixels(rt, 0, 0, 160, 160, px);
@@ -290,7 +295,14 @@ export default function ClinicToon({options, onAnswer, prompt = '', step = 0, to
       manual = Math.max(0, manual - dt);
       smoothSpeed += (speed - smoothSpeed) * Math.min(1, dt * 10);
       if (player.cheer > 0) player.cheer -= dt;
-      else play(smoothSpeed > 2.6 ? 'Run' : smoothSpeed > (player.cur === 'Idle' ? 0.35 : 0.12) ? 'Walk' : 'Idle');
+      else {
+        const moving = smoothSpeed > (player.cur === 'Idle' || player.cur === 'Fidget' ? 0.35 : 0.12);
+        player.still = moving ? 0 : player.still + dt;
+        const fid = player.act.Fidget;
+        if (!moving && fid && player.cur === 'Fidget' && fid.isRunning()) { /* laisse finir */ }
+        else if (!moving && fid && player.still > 25) { player.still = 0; play('Fidget'); }
+        else play(smoothSpeed > 2.6 ? 'Run' : moving ? 'Walk' : 'Idle');
+      }
       if (player.act.Walk) player.act.Walk.timeScale = Math.max(0.6, smoothSpeed / WALK_STRIDE);
       if (player.act.Run) player.act.Run.timeScale = runFromWalk ? Math.max(1.2, smoothSpeed / (WALK * 1.3)) : Math.max(0.7, smoothSpeed / RUN);
       if (player.obj) { player.obj.position.set(player.pos.x, 0, player.pos.z); player.obj.rotation.y = player.yaw; }
