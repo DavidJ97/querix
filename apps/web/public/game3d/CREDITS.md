@@ -39,3 +39,6 @@ dans `apps/web/app/Clinic3D.tsx`. Aucune donnée réelle de patient ni protocole
 - Décor modélisé en Python dans Blender 5.3 (`tools/blender/clinic_booth.py`), éclairage calculé par Cycles :
   lightmap précalculée (débruitée par OpenImageDenoise) et panorama d'environnement de la même scène.
 - Textures : ambientCG et Poly Haven (CC0) ; signalétique générée. Aucune donnée réelle.
+
+## Clinique complète (game3d/clinic/)
+Décor modélisé et éclairé dans Blender/Cycles (tools/blender/clinic_full.py, plan partagé apps/web/app/clinicLayout.mjs). Textures Poly Haven / ambientCG (CC0), personnages Microsoft Rocketbox (MIT).

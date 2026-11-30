@@ -4,7 +4,7 @@ import dynamic from 'next/dynamic';
 import ClinicGame from './ClinicGame';
 
 // Choix du rendu : vraie 3D (par défaut) ou décor 2,5D. Même moteur décisionnel derrière.
-const Clinic3D = dynamic(() => import('./Clinic3D'), {ssr: false, loading: () => <p className="c3d-hint">Chargement de la 3D…</p>});
+const Clinic3D = dynamic(() => import('./ClinicBaked'), {ssr: false, loading: () => <p className="c3d-hint">Chargement de la 3D…</p>});
 
 export default function GameView(props: {options: string[]; onAnswer: (s: string) => void}) {
   const [view, setView] = useState<'3d' | '25d'>('3d');
