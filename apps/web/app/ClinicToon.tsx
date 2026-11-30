@@ -77,13 +77,14 @@ export default function ClinicToon({options, onAnswer, prompt = '', step = 0, to
     const ro = new ResizeObserver(resize); ro.observe(stage);
 
     const loader = new GLTFLoader(); loader.setMeshoptDecoder(MeshoptDecoder);
-    const gltf = (u: string) => new Promise<GLTF>((ok, ko) => loader.load(u, ok, undefined, ko));
+    const V = '?v=' + (process.env.NEXT_PUBLIC_COMMIT || 'dev').slice(0, 7);   // chaque version recharge ses fichiers 3D (pas de vieux cache)
+    const gltf = (u: string) => new Promise<GLTF>((ok, ko) => loader.load(u + V, ok, undefined, ko));
     const pmrem = new THREE.PMREMGenerator(renderer);
     let loaded = 0; const tick1 = () => { if (!disposed) setProgress(++loaded / 4); };
-    new EXRLoader().load(base + 'toon/env.exr', t => {
+    new EXRLoader().load(base + 'toon/env.exr' + V, t => {
       t.mapping = THREE.EquirectangularReflectionMapping; scene.environment = pmrem.fromEquirectangular(t).texture; t.dispose(); tick1();
     }, undefined, () => tick1());
-    const lightmap = new THREE.TextureLoader().load(base + 'toon/lightmap.webp', tick1);
+    const lightmap = new THREE.TextureLoader().load(base + 'toon/lightmap.webp' + V, tick1);
     lightmap.channel = 1; lightmap.flipY = false; lightmap.colorSpace = THREE.SRGBColorSpace;
     const decor = gltf(base + 'toon/clinic.glb').then(g => {
       g.scene.traverse(o => {
