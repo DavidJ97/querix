@@ -52,7 +52,9 @@ if (standFrom && made[standFrom]) {
   for (const [key, {v}] of Object.entries(tr)) {
     const [bone, path] = key.split('.'), w = path === 'rotation' ? 4 : 3, p0 = Array.from(v.slice(best * w, best * w + w));
     let keys = [0, D], vals = [...p0, ...p0];
-    if (['neck', 'Head'].includes(bone)) vals = [...byName.get(bone).getRotation(), ...byName.get(bone).getRotation()];   // tête droite
+    const LEGS = ['Hips', 'LeftUpLeg', 'LeftLeg', 'LeftFoot', 'LeftToeBase', 'RightUpLeg', 'RightLeg', 'RightFoot', 'RightToeBase'];
+    if (['neck', 'Head'].includes(bone) || (LEGS.includes(bone) && path === 'rotation')) vals = [...byName.get(bone).getRotation(), ...byName.get(bone).getRotation()];   // tête droite, jambes côte à côte (pose de repos)
+    if (bone === 'Hips' && path === 'translation') p0.splice(0, 3, ...byName.get('Hips').getTranslation());
     if (bone === 'Spine02' && path === 'rotation') { const b = qmul(p0, [Math.sin(0.018), 0, 0, Math.cos(0.018)]); keys = [0, D / 2, D]; vals = [...p0, ...b, ...p0]; }
     if (bone === 'Hips' && path === 'translation') { keys = [0, D / 2, D]; vals = [...p0, p0[0], p0[1] - 0.4, p0[2], ...p0]; }
     const smp = doc.createAnimationSampler().setInput(acc('SCALAR', new Float32Array(keys))).setOutput(acc(w === 4 ? 'VEC4' : 'VEC3', new Float32Array(vals))).setInterpolation('LINEAR');

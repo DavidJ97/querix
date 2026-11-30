@@ -223,7 +223,7 @@ export default function ClinicToon({options, onAnswer, prompt = '', step = 0, to
       })();
     }).catch(() => { if (!disposed) setStatus('error'); });
 
-    if (q.has('debug')) (window as unknown as {__qx: unknown}).__qx = {go: () => { player.route = findPath(player.pos, ZONES[Math.min(stepRef.current, ZONES.length - 1)]) as V2[]; }};
+    if (q.has('debug')) (window as unknown as {__qx: unknown}).__qx = {pos: () => ({...player.pos, anim: player.cur, speed: smoothSpeed}), go: () => { player.route = findPath(player.pos, ZONES[Math.min(stepRef.current, ZONES.length - 1)]) as V2[]; }};
     celebrate.current = () => { if (player.act.Victory) { player.cheer = 1.4; play('Victory'); } };
 
     // Clavier.
@@ -252,7 +252,7 @@ export default function ClinicToon({options, onAnswer, prompt = '', step = 0, to
     };
     canvas.addEventListener('pointerdown', pd); canvas.addEventListener('pointermove', pm); canvas.addEventListener('pointerup', pu); canvas.addEventListener('pointercancel', pu);
 
-    function play(n: string) { if (player.cur === n || !player.act[n]) return; player.act[n].reset().play().crossFadeFrom(player.act[player.cur], 0.25, true); player.cur = n; }
+    function play(n: string) { if (player.cur === n || !player.act[n]) return; player.act[n].reset().play().crossFadeFrom(player.act[player.cur], n === 'Idle' ? 0.18 : 0.22, false); player.cur = n; }
     const clock = new THREE.Clock(), dummy = new THREE.Object3D(), look = new THREE.Vector3(), camPos = new THREE.Vector3();
     let avg = 1 / 60, first = true, stepPhase = -1, tDbg = 0, slow = 0, smoothSpeed = 0, guide: V2[] = [], guideT = 0, lastStep = -1, near = false;
     let boom = 3.4;
@@ -296,12 +296,12 @@ export default function ClinicToon({options, onAnswer, prompt = '', step = 0, to
       smoothSpeed += (speed - smoothSpeed) * Math.min(1, dt * 10);
       if (player.cheer > 0) player.cheer -= dt;
       else {
-        const moving = smoothSpeed > (player.cur === 'Idle' || player.cur === 'Fidget' ? 0.35 : 0.12);
+        const moving = speed > 0.05;   // vitesse réelle de cette image : on s'arrête net, sans pas en trop
         player.still = moving ? 0 : player.still + dt;
         const fid = player.act.Fidget;
         if (!moving && fid && player.cur === 'Fidget' && fid.isRunning()) { /* laisse finir */ }
         else if (!moving && fid && player.still > 25) { player.still = 0; play('Fidget'); }
-        else play(smoothSpeed > 2.6 ? 'Run' : moving ? 'Walk' : 'Idle');
+        else play(!moving ? 'Idle' : smoothSpeed > 2.6 ? 'Run' : 'Walk');
       }
       if (player.act.Walk) player.act.Walk.timeScale = Math.max(0.6, smoothSpeed / WALK_STRIDE);
       if (player.act.Run) player.act.Run.timeScale = runFromWalk ? Math.max(1.2, smoothSpeed / (WALK * 1.3)) : Math.max(0.7, smoothSpeed / RUN);
