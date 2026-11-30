@@ -26,25 +26,25 @@ export const LAYOUT = {
 const booth = n => LAYOUT.booths.find(b => b.num === n);
 export const ZONES = [3, 7, 4, 8].map(n => ({num: n, label: `Poste ${n}`, x: booth(n).x, z: LAYOUT.room.z0 + LAYOUT.zoneDz}));
 export const ZONE_RADIUS = 1.0;
-export const PLAYER_RADIUS = 0.3;
+export const PLAYER_RADIUS = 0.26;
 
 function buildObstacles(L) {
   const out = [], box = (x0, x1, z0, z1, tag) => out.push({x0, x1, z0, z1, tag});
   const z0 = L.room.z0;
   for (const b of L.booths) {
     const dz = z0 + L.desk.dz;
-    box(b.x - L.desk.w / 2 - 0.05, b.x + L.desk.w / 2 + 0.05, dz - L.desk.d / 2 - 0.05, dz + L.desk.d / 2 + 0.05, `bureau ${b.num}`);
+    box(b.x - L.desk.w / 2 - 0.02, b.x + L.desk.w / 2 + 0.02, dz - L.desk.d / 2 - 0.02, dz + L.desk.d / 2 + 0.02, `bureau ${b.num}`);
     box(b.x - 0.3, b.x + 0.4, z0, z0 + L.staffChairDz + 0.35, `chaise ${b.num}`);
   }
-  for (const x of L.partitions) box(x - 0.08, x + 0.08, z0, z0 + 1.8, 'cloison');
+  for (const x of L.partitions) box(x - 0.06, x + 0.06, z0, z0 + 1.77, 'cloison');
   const r = L.reception; box(r.x0, r.x1, r.z0, r.z1, 'accueil');
   for (const row of L.chairRows) box(row.x0 - 0.3, row.x0 + (row.n - 1) * L.chairStep + 0.3, row.z - 0.3, row.z + 0.35, 'chaises');
   for (let i = 0; i < L.stanchions.length - 1; i++) {
     const [ax, az] = L.stanchions[i], [bx, bz] = L.stanchions[i + 1];
-    box(Math.min(ax, bx) - 0.18, Math.max(ax, bx) + 0.18, Math.min(az, bz) - 0.18, Math.max(az, bz) + 0.18, 'guide-file');
+    box(Math.min(ax, bx) - 0.12, Math.max(ax, bx) + 0.12, Math.min(az, bz) - 0.12, Math.max(az, bz) + 0.12, 'guide-file');
   }
-  for (const [x, z] of L.plants) box(x - 0.5, x + 0.5, z - 0.5, z + 0.5, 'plante');
-  box(L.wetSign[0] - 0.28, L.wetSign[0] + 0.28, L.wetSign[1] - 0.28, L.wetSign[1] + 0.28, 'panneau');
+  for (const [x, z] of L.plants) box(x - 0.35, x + 0.35, z - 0.35, z + 0.35, 'plante');
+  box(L.wetSign[0] - 0.2, L.wetSign[0] + 0.2, L.wetSign[1] - 0.2, L.wetSign[1] + 0.2, 'panneau');
   return out;
 }
 export const OBSTACLES = buildObstacles(LAYOUT);
@@ -55,11 +55,16 @@ export function canStand(x, z, r = PLAYER_RADIUS) {
   return !OBSTACLES.some(o => x + r > o.x0 && x - r < o.x1 && z + r > o.z0 && z - r < o.z1);
 }
 
+// Déplacement par petits pas (3 cm) et axe par axe : on avance jusqu'au contact puis on glisse
+// le long du meuble au lieu de s'arrêter net, et on ne traverse jamais un obstacle mince.
 export function moveWithCollisions(p, dx, dz) {
-  if (canStand(p.x + dx, p.z + dz)) return {x: p.x + dx, z: p.z + dz};
-  if (dx && canStand(p.x + dx, p.z)) return {x: p.x + dx, z: p.z};
-  if (dz && canStand(p.x, p.z + dz)) return {x: p.x, z: p.z + dz};
-  return {x: p.x, z: p.z};
+  const n = Math.max(1, Math.ceil(Math.hypot(dx, dz) / 0.03));
+  let x = p.x, z = p.z;
+  for (let i = 0; i < n; i++) {
+    if (canStand(x + dx / n, z)) x += dx / n;
+    if (canStand(x, z + dz / n)) z += dz / n;
+  }
+  return {x, z};
 }
 
 export function nearestZone(p, count) {

@@ -38,3 +38,15 @@ test('le plan est sérialisable pour Blender', () => {
   const j = JSON.parse(JSON.stringify(LAYOUT));
   assert.equal(j.booths.length, 4);
 });
+
+test('le déplacement glisse le long d’un bureau au lieu de s’arrêter, sans le traverser', async () => {
+  const {moveWithCollisions, canStand, LAYOUT, PLAYER_RADIUS} = await import('../apps/web/app/clinicLayout.mjs');
+  const b = LAYOUT.booths[1], front = LAYOUT.room.z0 + LAYOUT.desk.dz + LAYOUT.desk.d / 2 + 0.02 + PLAYER_RADIUS + 0.01;
+  let p = {x: b.x, z: front};
+  p = moveWithCollisions(p, 0.3, -0.3);           // en diagonale contre la façade du bureau
+  assert.ok(p.x > b.x + 0.25, 'glisse sur le côté');
+  assert.ok(canStand(p.x, p.z));
+  let q = {x: b.x, z: front + 1};
+  for (let i = 0; i < 40; i++) q = moveWithCollisions(q, 0, -0.5);   // grands pas (image lente) : jamais à travers
+  assert.ok(q.z >= front - 0.02);
+});

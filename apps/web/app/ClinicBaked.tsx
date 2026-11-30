@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import {GLTFLoader, type GLTF} from 'three/examples/jsm/loaders/GLTFLoader.js';
 import {MeshoptDecoder} from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import {EXRLoader} from 'three/examples/jsm/loaders/EXRLoader.js';
-import {LAYOUT, ZONES, moveWithCollisions, nearestZone, findPath, distanceField, fieldDistance} from './clinicLayout.mjs';
+import {LAYOUT, ZONES, OBSTACLES, moveWithCollisions, nearestZone, findPath, distanceField, fieldDistance} from './clinicLayout.mjs';
 
 // Clinique 3D réaliste : décor modélisé dans Blender et éclairé par Cycles (lightmap précalculée,
 // tools/blender/clinic_full.py), personnages Microsoft Rocketbox, accessoires Poly Haven.
@@ -71,7 +71,8 @@ export default function ClinicBaked({options, onAnswer}: {options: string[]; onA
     let disposed = false, raf = 0;
     let renderer: THREE.WebGLRenderer;
     try { renderer = new THREE.WebGLRenderer({antialias: true, powerPreference: 'high-performance'}); } catch { setStatus('error'); return; }
-    renderer.setPixelRatio(Math.min(devicePixelRatio || 1, touch ? 1.5 : 2));
+    let pr = Math.min(devicePixelRatio || 1, touch ? 1 : 1.5);
+    renderer.setPixelRatio(pr);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.NeutralToneMapping;            // couleurs fidèles, blancs cliniques non brûlés
     renderer.toneMappingExposure = Number(q.get('exp')) || 0.3;
@@ -102,7 +103,7 @@ export default function ClinicBaked({options, onAnswer}: {options: string[]; onA
         if (!m.isMesh) return;
         for (const mat of (Array.isArray(m.material) ? m.material : [m.material]) as THREE.MeshStandardMaterial[]) {
           mat.lightMap = lightmap; mat.lightMapIntensity = 4 * Math.PI; mat.envMapIntensity = 1;
-          if (mat.map) mat.map.anisotropy = renderer.capabilities.getMaxAnisotropy();
+          if (mat.map) mat.map.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
           mat.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <lights_fragment_maps>', LIGHTS_SPECULAR_ONLY); };
           mat.customProgramCacheKey = () => 'lightmapped';
         }
@@ -164,9 +165,12 @@ export default function ClinicBaked({options, onAnswer}: {options: string[]; onA
       const o = a.scene; o.position.set(x, 0, z); o.rotation.y = ry;
       o.traverse(n => { const m = n as THREE.Mesh; if (m.isMesh) { m.frustumCulled = false; (m.material as THREE.MeshStandardMaterial).envMapIntensity = 1.6; } });
       if (shadow) shadowOf(o, shadow);
+      await renderer.compileAsync(o, camera, scene).catch(() => {});   // shaders prêts avant l'apparition : pas d'à-coup
       if (!disposed) scene.add(o);
-      const mx = new THREE.AnimationMixer(o); mixers.push(mx);
+      const mx = new THREE.AnimationMixer(o);
       const act = mx.clipAction(clip); act.play(); act.time = Math.random() * clip.duration;
+      // Sur téléphone, les figurants gardent une pose fixe : seule l'animation du joueur est calculée.
+      if (!touch || id === 'player') mixers.push(mx); else mx.update(0);
       return {o, mx, act};
     };
     const player = {pos: {x: LAYOUT.start.x, z: LAYOUT.start.z} as V2, yaw: LAYOUT.start.yaw, obj: null as THREE.Object3D | null,
@@ -180,11 +184,12 @@ export default function ClinicBaked({options, onAnswer}: {options: string[]; onA
       if (disposed) return;
       setStatus('ready');
       const staff: [string, string][] = [['staff_f1', 'f'], ['staff_m1', 'm'], ['staff_f2', 'f'], ['staff_m4', 'm']];
-      LAYOUT.booths.forEach((b, i) => { avatar(staff[i][0], staff[i][1], b.x + 0.05, R.z0 + LAYOUT.staffChairDz + 0.05, 0, 'sit_desk').catch(() => {}); });
-      const pts: [string, string, number, number][] = [['patient_f1', 'f', 0, 1], ['patient_m6', 'm', 0, 4], ['patient_f12', 'f', 1, 0], ['patient_m8', 'm', 1, 3], ['patient_f4', 'f', 1, 6]];
-      for (const [id, g, ri, si] of pts) { const row = LAYOUT.chairRows[ri]; avatar(id, g, row.x0 + si * LAYOUT.chairStep, row.z + 0.04, Math.PI, 'sit_wait').catch(() => {}); }
-      const rc = LAYOUT.reception;
-      avatar('reception', 'f', rc.x0 + 0.35, (rc.z0 + rc.z1) / 2, Math.PI / 2, 'idle').catch(() => {});
+      // Figurants chargés un par un (pas de gros à-coup pendant qu'on joue).
+      const pts: [string, string, number, number][] = [['patient_f1', 'f', 0, 1], ['patient_m6', 'm', 0, 4], ['patient_f12', 'f', 1, 0], ['patient_m8', 'm', 1, 3]];
+      (async () => {
+        for (const [i, b] of LAYOUT.booths.entries()) { if (disposed) return; await avatar(staff[i][0], staff[i][1], b.x + 0.05, R.z0 + LAYOUT.staffChairDz + 0.05, 0, 'sit_desk').catch(() => {}); }
+        for (const [id, g, ri, si] of pts) { if (disposed) return; const row = LAYOUT.chairRows[ri]; await avatar(id, g, row.x0 + si * LAYOUT.chairStep, row.z + 0.04, Math.PI, 'sit_wait').catch(() => {}); }
+      })();
     }).catch(() => { if (!disposed) setStatus('error'); });
 
     const setRoute = (to: V2) => { player.route = findPath(player.pos, to) as V2[]; player.stuck = 0; };
@@ -222,10 +227,15 @@ export default function ClinicBaked({options, onAnswer}: {options: string[]; onA
     const fields: (Map<string, number> | null)[] = ZONES.map(() => null);
     ZONES.forEach((z, i) => setTimeout(() => { if (!disposed) fields[i] = distanceField(z); }, 400 + i * 150));
     const clock = new THREE.Clock(), dummy = new THREE.Object3D(), look = new THREE.Vector3(), camPos = new THREE.Vector3();
-    let avg = 1 / 60, first = true, distT = 0, stepPhase = -1, tDbg = 0;
+    let avg = 1 / 60, first = true, distT = 0, stepPhase = -1, tDbg = 0, slow = 0, smoothSpeed = 0;
+    // La caméra ne passe jamais à travers les rideaux (seuls obstacles plus hauts qu'elle).
+    const TALL = OBSTACLES.filter(o => o.tag === 'cloison');
+    const camFree = (x: number, z: number) => x > R.x0 + 0.2 && x < R.x1 - 0.2 && z > R.z0 + 0.2 && z < R.z1 - 0.2 && !TALL.some(o => x > o.x0 - 0.15 && x < o.x1 + 0.15 && z > o.z0 - 0.15 && z < o.z1 + 0.15);
     const tick = () => {
       raf = requestAnimationFrame(tick);
-      const raw = clock.getDelta(), dt = Math.min(raw, 1 / 30), t = clock.elapsedTime;
+      const raw = clock.getDelta(), dt = Math.min(raw, 1 / 20), t = clock.elapsedTime;
+      // Résolution adaptative : si le téléphone peine, on baisse un peu la définition plutôt que les images/seconde.
+      if (touch) { slow = raw > 0.04 ? slow + 1 : Math.max(0, slow - 1); if (slow > 40 && pr > 0.75) { pr = Math.max(0.75, pr - 0.1); renderer.setPixelRatio(pr); resize(); slow = 0; } }
       avg += (raw - avg) * 0.05;
       syncZones();
       const inp = input.current;
@@ -254,9 +264,11 @@ export default function ClinicBaked({options, onAnswer}: {options: string[]; onA
         if (manual <= 0 && (len < 0.05 || fy > -0.3)) { let c = player.yaw - camYaw; c = Math.atan2(Math.sin(c), Math.cos(c)); camYaw += c * Math.min(1, dt * 1.5); }
       }
       manual = Math.max(0, manual - dt);
-      play(speed > 2.4 ? 'run' : speed > 0.15 ? 'walk' : 'idle');
-      if (player.act.walk) player.act.walk.timeScale = Math.max(0.6, speed / WALK);
-      if (player.act.run) player.act.run.timeScale = Math.max(0.7, speed / RUN);
+      // Vitesse lissée + seuils différents à l'arrêt et en marche : plus de clignotement marche/arrêt contre un meuble.
+      smoothSpeed += (speed - smoothSpeed) * Math.min(1, dt * 10);
+      play(smoothSpeed > 2.4 ? 'run' : smoothSpeed > (player.cur === 'idle' ? 0.35 : 0.12) ? 'walk' : 'idle');
+      if (player.act.walk) player.act.walk.timeScale = Math.max(0.6, smoothSpeed / WALK);
+      if (player.act.run) player.act.run.timeScale = Math.max(0.7, smoothSpeed / RUN);
       if (player.obj) { player.obj.position.set(player.pos.x, 0, player.pos.z); player.obj.rotation.y = player.yaw; }
       for (const m of mixers) m.update(dt);
       const a = player.act[player.cur];
@@ -291,9 +303,10 @@ export default function ClinicBaked({options, onAnswer}: {options: string[]; onA
       } else chevrons.count = 0;
 
       const dist = camera.aspect < 1 ? 3.7 : 3.0;
-      camPos.set(player.pos.x - Math.sin(camYaw) * dist, 1.85, player.pos.z - Math.cos(camYaw) * dist);
-      camPos.x = Math.max(R.x0 + 0.15, Math.min(R.x1 - 0.15, camPos.x)); camPos.z = Math.max(R.z0 + 0.15, Math.min(R.z1 - 0.15, camPos.z));
-      if (first) { camera.position.copy(camPos); first = false; } else camera.position.lerp(camPos, Math.min(1, dt * 8));
+      let boom = dist;
+      for (let d = 0.4; d <= dist; d += 0.1) if (!camFree(player.pos.x - Math.sin(camYaw) * d, player.pos.z - Math.cos(camYaw) * d)) { boom = Math.max(0.9, d - 0.15); break; }
+      camPos.set(player.pos.x - Math.sin(camYaw) * boom, 1.85, player.pos.z - Math.cos(camYaw) * boom);
+      if (first) { camera.position.copy(camPos); first = false; } else camera.position.lerp(camPos, 1 - Math.exp(-dt * 10));
       look.set(player.pos.x + Math.sin(camYaw) * 3, 1.2, player.pos.z + Math.cos(camYaw) * 3); camera.lookAt(look);
       renderer.render(scene, camera);
       if (debugRef.current && (tDbg += raw) > 1) { tDbg = 0; debugRef.current.textContent = `${Math.round(1 / avg)} i/s · ${renderer.info.render.calls} appels`; }
