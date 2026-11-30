@@ -12,7 +12,7 @@ import {LAYOUT, ZONES, OBSTACLES, moveWithCollisions, nearestZone, findPath} fro
 
 type V2 = {x: number; z: number};
 type Props = {options: string[]; onAnswer: (s: string) => void; prompt?: string; step?: number; total?: number; title?: string};
-const WALK = 1.5, RUN = 3.6, R = LAYOUT.room;
+const WALK = 1.3, RUN = 3.6, WALK_STRIDE = 1.0, R = LAYOUT.room;   // WALK_STRIDE : vitesse naturelle de l'animation de marche (m/s)
 const LIGHTS_SPECULAR_ONLY = THREE.ShaderChunk.lights_fragment_maps.replace(/iblIrradiance \+= getIBLIrradiance\( geometryNormal \);/, '');
 
 export default function ClinicToon({options, onAnswer, prompt = '', step = 0, total = 5, title = '1. Rougeole'}: Props) {
@@ -291,7 +291,7 @@ export default function ClinicToon({options, onAnswer, prompt = '', step = 0, to
       smoothSpeed += (speed - smoothSpeed) * Math.min(1, dt * 10);
       if (player.cheer > 0) player.cheer -= dt;
       else play(smoothSpeed > 2.6 ? 'Run' : smoothSpeed > (player.cur === 'Idle' ? 0.35 : 0.12) ? 'Walk' : 'Idle');
-      if (player.act.Walk) player.act.Walk.timeScale = Math.max(0.6, smoothSpeed / WALK);
+      if (player.act.Walk) player.act.Walk.timeScale = Math.max(0.6, smoothSpeed / WALK_STRIDE);
       if (player.act.Run) player.act.Run.timeScale = runFromWalk ? Math.max(1.2, smoothSpeed / (WALK * 1.3)) : Math.max(0.7, smoothSpeed / RUN);
       if (player.obj) { player.obj.position.set(player.pos.x, 0, player.pos.z); player.obj.rotation.y = player.yaw; }
       for (const m of mixers) m.update(dt);
