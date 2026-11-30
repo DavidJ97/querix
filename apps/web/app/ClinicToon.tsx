@@ -173,7 +173,7 @@ export default function ClinicToon({options, onAnswer, prompt = '', step = 0, to
       // Repos calme par défaut ; l'animation « regarder autour » ne joue qu'après ~25 s d'immobilité.
       const stand = p.g.animations.find(a => a.name === 'Stand'), fidget = p.g.animations.find(a => a.name === 'Fidget');
       if (stand) player.act.Idle = p.mx.clipAction(stand);
-      if (fidget) { const f = p.mx.clipAction(fidget); f.setLoop(THREE.LoopOnce, 1); f.clampWhenFinished = false; player.act.Fidget = f; }
+      void fidget;   // « regarder autour » retiré : à l'arrêt, le personnage reste simplement debout
       // Personnage Higgsfield : seule la marche est fournie. Repos = pose de marche la plus droite, avec respiration ;
       // course = marche accélérée (en attendant de vraies animations).
       const walkClip = clipOf(p.g, 'Walk');
