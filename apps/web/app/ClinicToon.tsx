@@ -59,8 +59,8 @@ export default function ClinicToon({options, onAnswer, prompt = '', step = 0, to
     const q = new URLSearchParams(location.search);
     let disposed = false, raf = 0;
     let renderer: THREE.WebGLRenderer;
-    try { renderer = new THREE.WebGLRenderer({antialias: !touch, powerPreference: 'high-performance'}); } catch { setStatus('error'); return; }
-    let pr = Math.min(devicePixelRatio || 1, touch ? 1.25 : 1.75);
+    try { renderer = new THREE.WebGLRenderer({antialias: true, powerPreference: 'high-performance'}); } catch { setStatus('error'); return; }
+    let pr = Math.min(devicePixelRatio || 1, 2);
     renderer.setPixelRatio(pr);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = q.get('tm') === 'agx' ? THREE.AgXToneMapping : THREE.ACESFilmicToneMapping;   // contraste et couleurs riches
@@ -68,7 +68,7 @@ export default function ClinicToon({options, onAnswer, prompt = '', step = 0, to
     renderer.domElement.className = 'c3d-canvas';
     stage.prepend(renderer.domElement);
     const scene = new THREE.Scene(); scene.background = new THREE.Color('#f3dcc0');
-    const camera = new THREE.PerspectiveCamera(60, 1, 0.08, 60);
+    const camera = new THREE.PerspectiveCamera(60, 1, 0.2, 40);   // plage serrée : pas de scintillement sur les panneaux
     const resize = () => {
       const w = stage.clientWidth, h = stage.clientHeight;
       renderer.setSize(w, h, false); camera.aspect = w / h; camera.fov = w / h < 1 ? 68 : 56; camera.updateProjectionMatrix();
@@ -172,7 +172,7 @@ export default function ClinicToon({options, onAnswer, prompt = '', step = 0, to
       for (const n of ['Idle', 'Walk', 'Run', 'Victory']) { const c = clipOf(p.g, n); if (c) player.act[n] = p.mx.clipAction(c); }
       player.act.Idle?.play(); if (player.act.Victory) { player.act.Victory.setLoop(THREE.LoopOnce, 1); player.act.Victory.clampWhenFinished = false; }
       // Portrait du joueur pour la carte d'agent (rendu une fois, hors écran).
-      try {
+      const shootPortrait = () => { try {
         const rt = new THREE.WebGLRenderTarget(160, 160, {colorSpace: THREE.SRGBColorSpace}), pc = new THREE.PerspectiveCamera(26, 1, 0.05, 10);
         const head = new THREE.Vector3(); p.o.updateMatrixWorld(true); new THREE.Box3().setFromObject(p.o).getCenter(head);
         head.y = 1.22; pc.position.set(p.o.position.x + Math.sin(player.yaw) * 1.25, 1.27, p.o.position.z + Math.cos(player.yaw) * 1.25); pc.lookAt(p.o.position.x, 1.2, p.o.position.z);
@@ -181,8 +181,11 @@ export default function ClinicToon({options, onAnswer, prompt = '', step = 0, to
         const px = new Uint8Array(160 * 160 * 4); renderer.readRenderTargetPixels(rt, 0, 0, 160, 160, px);
         const c = document.createElement('canvas'); c.width = c.height = 160; const cx = c.getContext('2d')!, img = cx.createImageData(160, 160);
         for (let y = 0; y < 160; y++) img.data.set(px.subarray((159 - y) * 640, (160 - y) * 640), y * 640);
-        cx.putImageData(img, 0, 0); if (!disposed) setPortrait(c.toDataURL()); rt.dispose();
-      } catch { /* portrait facultatif */ }
+        let lum = 0; for (let i = 0; i < px.length; i += 16) lum += px[i] + px[i + 1] + px[i + 2];
+        cx.putImageData(img, 0, 0); if (!disposed && lum / (px.length / 16) > 60) setPortrait(c.toDataURL()); rt.dispose();
+      } catch { /* portrait facultatif */ } };
+      const waitEnv = () => { if (disposed) return; if (scene.environment) setTimeout(shootPortrait, 300); else setTimeout(waitEnv, 300); };
+      waitEnv();
     })()]).then(() => {
       if (disposed) return;
       setStatus('ready');
@@ -234,7 +237,7 @@ export default function ClinicToon({options, onAnswer, prompt = '', step = 0, to
     const tick = () => {
       raf = requestAnimationFrame(tick);
       const raw = clock.getDelta(), dt = Math.min(raw, 1 / 20), t = clock.elapsedTime;
-      if (touch) { slow = raw > 0.04 ? slow + 1 : Math.max(0, slow - 1); if (slow > 40 && pr > 0.8) { pr = Math.max(0.8, pr - 0.1); renderer.setPixelRatio(pr); resize(); slow = 0; } }
+      if (touch) { slow = raw > 0.04 ? slow + 1 : Math.max(0, slow - 1); if (slow > 40 && pr > 1.25) { pr = Math.max(1.25, pr - 0.15); renderer.setPixelRatio(pr); resize(); slow = 0; } }
       avg += (raw - avg) * 0.05;
       const cur = Math.min(stepRef.current, ZONES.length - 1), target = ZONES[cur];
       if (cur !== lastStep) { lastStep = cur; guideT = 0; }
