@@ -42,3 +42,9 @@ dans `apps/web/app/Clinic3D.tsx`. Aucune donnée réelle de patient ni protocole
 
 ## Clinique complète (game3d/clinic/)
 Décor modélisé et éclairé dans Blender/Cycles (tools/blender/clinic_full.py, plan partagé apps/web/app/clinicLayout.mjs). Textures Poly Haven / ambientCG (CC0), personnages Microsoft Rocketbox (MIT).
+
+## CLSC stylisé (game3d/toon/) — direction « réalisme stylisé »
+- Décor modélisé et éclairé dans Blender/Cycles par Quérix : `tools/blender/clinic_toon.py` (plan partagé `apps/web/app/clinicToon.mjs`), signalétique et textures générées (`tools/blender/toon_textures.py`, police Nunito — SIL Open Font License).
+- Personnages : Quaternius « Ultimate Animated Character Pack » (CC0), stylisés par `tools/blender/stylize_char.py` (lissage, palette, yeux et sourire de dessin animé).
+- Plantes : Quaternius « Stylized Nature MegaKit » (CC0).
+- Établissement fictif : aucun logo officiel, aucune donnée réelle.

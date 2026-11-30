@@ -1,0 +1,10 @@
+import {NodeIO} from '@gltf-transform/core';
+import {ALL_EXTENSIONS} from '@gltf-transform/extensions';
+import {dedup, prune, weld, simplify, resample, meshopt, quantize} from '@gltf-transform/functions';
+import {MeshoptEncoder, MeshoptSimplifier} from 'meshoptimizer';
+const [inp, out, ratio] = process.argv.slice(2);
+await MeshoptEncoder.ready; await MeshoptSimplifier.ready;
+const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({'meshopt.encoder': MeshoptEncoder});
+const doc = await io.read(inp);
+await doc.transform(dedup(), weld(), simplify({simplifier: MeshoptSimplifier, ratio: Number(ratio || 0.5), error: 0.0015}), resample(), prune(), meshopt({encoder: MeshoptEncoder, level: 'medium'}));
+await io.write(out, doc);

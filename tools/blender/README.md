@@ -12,3 +12,10 @@ Prérequis : `uv venv blendenv --python 3.13 && uv pip install --python blendenv
 Dans le navigateur (`apps/web/app/demo/DemoScene.tsx`) : lightmap × 4π sur l'UV 1, panorama utilisé
 seulement pour les reflets, rendu tonal Khronos PBR Neutral, exposition 0,3. Réglages testables :
 `/demo/?tm=agx&exp=0.4&env=1`.
+
+## CLSC stylisé (version actuelle du jeu)
+1. Signalétique et textures : `blendenv/bin/python toon_textures.py <dossier> <dossier polices Nunito>`
+2. Plan : `node -e "import('./apps/web/app/clinicToon.mjs').then(m=>require('fs').writeFileSync('<dossier>/layout.json',JSON.stringify(m.LAYOUT)))"`
+3. Aperçu : `blendenv/bin/python clinic_toon.py -- --preview apercu.png 48`
+4. Cuisson : `clinic_toon.py -- --bake out 2048 64`, puis `--env out`, puis `denoise.py`, `encode_lightmap.py`, `compress_scene.mjs`.
+5. Personnages : `stylize_char.py -- <source.gltf> <sortie.glb> '<palette JSON>'` (distribution dans `cast.json`), puis `node charpack.mjs <in> <out> 0.45`.

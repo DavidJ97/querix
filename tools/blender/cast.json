@@ -1,0 +1,14 @@
+{
+ "player":     ["Casual2_Male",       {"colors":{"Skin":"#8a5a3c","Shirt":"#f3f0ea","Pants":"#3a4f96","Hair":"#1c120c","Belt":"#2b2b33"},"iris":"#4a2c18"}],
+ "reception":  ["Casual2_Female",     {"colors":{"Skin":"#c98e6b","Shirt":"#2f63c4","Pants":"#26335a","Hair":"#2a1a12","Belt":"#3a2a20"},"iris":"#3d2614"}],
+ "staff1":     ["Doctor_Female_Young",{"colors":{"Skin":"#e2b08f","Main":"#f4f6f8","Black":"#3aa6a0","Brown":"#24486e","Hair":"#6b3b1f"},"iris":"#2f6a8a"}],
+ "staff2":     ["Doctor_Male_Young",  {"colors":{"Skin":"#6e4329","Main":"#f4f6f8","Black":"#3c7fd6","Brown":"#24365e","Hair":"#120c08"},"iris":"#3a2416"}],
+ "staff3":     ["Doctor_Female_Old",  {"colors":{"Skin":"#d9a184","Main":"#f4f6f8","Black":"#d6597a","Brown":"#2d3550","Hair":"#c9c4bd"},"iris":"#4a6a3a"}],
+ "staff4":     ["Doctor_Male_Old",    {"colors":{"Skin":"#b37a56","Main":"#f4f6f8","Black":"#5aa364","Brown":"#33363f","Hair":"#bdb8b0"},"iris":"#3a2416"}],
+ "staff5":     ["Suit_Female",        {"colors":{"Skin":"#a66b47","Black":"#1f3b78","Shirt":"#f2f2f2","Belt":"#1a1d2b","Details":"#e0b34a","Hair":"#1a0f0a"},"iris":"#3a2416"}],
+ "patient1":   ["Casual_Female",      {"colors":{"Skin":"#e9bc9c","Shirt":"#e2674f","Pants":"#4a5d82","Belt":"#4a392c","Hair":"#8a4a26"},"iris":"#3a6a8a"}],
+ "patient2":   ["Casual3_Male",       {"colors":{"Skin":"#7a4a2e","Shirt":"#2f4c8f","Pants":"#4a4a52","Belt":"#2a2a2a","Hair":"#140e0a"},"iris":"#3a2416"}],
+ "patient3":   ["OldClassy_Male",     {"colors":{"Skin":"#e3ad8c","Pants":"#7d6e52","Shirt":"#f0ede4","Detail":"#a3552f","Belt":"#523724","Hat":"#3b3530","Hair":"#d2cdc5"},"iris":"#4a6a3a"}],
+ "patient4":   ["Casual3_Female",     {"colors":{"Skin":"#c48660","Shirt":"#f0b43c","Pants":"#3b4766","Belt":"#4a392c","Hair":"#2d1a10"},"iris":"#3a2416"}],
+ "patient5":   ["Casual_Bald",        {"colors":{"Skin":"#9c6644","Shirt":"#5f9e6e","Pants":"#4a4038","Belt":"#4a392c"},"iris":"#3a2416"}]
+}

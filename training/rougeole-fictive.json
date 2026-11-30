@@ -1,0 +1,18 @@
+{
+  "fictional": true,
+  "status": "approved",
+  "approvalScope": "synthetic training fixture only — exercice fictif, aucune règle clinique",
+  "expiresAt": "2099-01-01T00:00:00Z",
+  "title": "1. Rougeole · Parcours d'admissibilité (exercice fictif)",
+  "start": "naissance",
+  "nodes": {
+    "naissance": {"type": "question", "station": 1, "prompt": "L'année de naissance figure-t-elle dans la fiche du patient fictif ?", "options": {"oui": "immunite", "non": "incomplet"}},
+    "immunite": {"type": "question", "station": 2, "prompt": "Une preuve d'immunité est-elle inscrite dans la fiche fictive ?", "options": {"oui": "hors-pays", "non": "hors-pays"}},
+    "hors-pays": {"type": "question", "station": 3, "prompt": "Le patient fictif mentionne-t-il des vaccins reçus hors du pays ?", "options": {"oui": "panorama", "non": "panorama"}},
+    "panorama": {"type": "question", "station": 4, "prompt": "Le profil fictif a-t-il été consulté dans le registre d'exercice ?", "options": {"oui": "symptomes", "non": "incomplet"}},
+    "symptomes": {"type": "question", "station": 5, "prompt": "Le patient fictif signale-t-il des symptômes aujourd'hui ?", "options": {"oui": "revoir", "non": "rendez-vous"}},
+    "incomplet": {"type": "terminal", "verdict": "STOP"},
+    "revoir": {"type": "terminal", "verdict": "HOLD"},
+    "rendez-vous": {"type": "terminal", "verdict": "DONE"}
+  }
+}
